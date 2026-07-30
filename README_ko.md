@@ -1,6 +1,21 @@
 
 # Dreamine.MVVM.ViewModels
 
+[![CI](https://github.com/CodeMaru-Dreamine/Dreamine.MVVM.ViewModels/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeMaru-Dreamine/Dreamine.MVVM.ViewModels/actions/workflows/ci.yml)
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=CodeMaru-Dreamine_Dreamine.MVVM.ViewModels&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=CodeMaru-Dreamine_Dreamine.MVVM.ViewModels)
+[![Security](https://sonarcloud.io/api/project_badges/measure?project=CodeMaru-Dreamine_Dreamine.MVVM.ViewModels&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=CodeMaru-Dreamine_Dreamine.MVVM.ViewModels)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=CodeMaru-Dreamine_Dreamine.MVVM.ViewModels&metric=coverage)](https://sonarcloud.io/summary/new_code?id=CodeMaru-Dreamine_Dreamine.MVVM.ViewModels)
+
+[![라이선스](https://img.shields.io/github/license/CodeMaru-Dreamine/Dreamine.MVVM.ViewModels)](LICENSE)
+[![.NET](https://img.shields.io/badge/.NET-8-512BD4)](https://dotnet.microsoft.com/)
+[![NuGet](https://img.shields.io/nuget/v/Dreamine.MVVM.ViewModels)](https://www.nuget.org/packages/Dreamine.MVVM.ViewModels)
+[![다운로드](https://img.shields.io/nuget/dt/Dreamine.MVVM.ViewModels)](https://www.nuget.org/packages/Dreamine.MVVM.ViewModels)
+
+[![문서](https://img.shields.io/badge/문서-dreamine.kr-2496ED)](https://dreamine.kr)
+[![가이드](https://img.shields.io/badge/가이드-dreamine.kr-2496ED)](https://dreamine.kr)
+[![플레이그라운드](https://img.shields.io/badge/플레이그라운드-dreamine.kr-6F42C1)](https://dreamine.kr)
+[![도서](https://img.shields.io/badge/도서-실전_MVVM_아키텍처-black)](https://dreamine.kr)
+
 Dreamine MVVM 프레임워크에서 사용하는 **ViewModel 기반 인프라 패키지**입니다.
 
 이 패키지는 Dreamine MVVM 아키텍처에서 ViewModel을 구현하기 위한 기본 구조를 제공합니다.
