@@ -33,12 +33,12 @@ namespace Dreamine.MVVM.ViewModels
         public event EventHandler? CanExecuteChanged;
 
         /// <summary>
-        /// Occurs when the asynchronous delegate throws an exception.
+        /// Reports action and CanExecuteChanged observer failures without interrupting other subscribers.
         /// </summary>
         public event EventHandler<Exception>? ExecutionFailed;
 
         /// <summary>
-        /// Gets the last exception thrown by the asynchronous delegate, or <c>null</c>.
+        /// Gets the most recent action or notification failure, or <c>null</c>.
         /// </summary>
         public Exception? LastException => _lastException;
 
@@ -51,38 +51,27 @@ namespace Dreamine.MVVM.ViewModels
         /// <inheritdoc />
         public async void Execute(object? parameter)
         {
-            // Atomically claim execution slot; bail if already executing.
-            if (Interlocked.CompareExchange(ref _isExecuting, 1, 0) != 0)
-            {
-                return;
-            }
-
-            RaiseCanExecuteChanged();
+            bool acquired = false;
             try
             {
+                // Predicate failures must follow the same error channel as execution failures.
+                if (!CanExecute(parameter) || Interlocked.CompareExchange(ref _isExecuting, 1, 0) != 0)
+                    return;
+                acquired = true;
+                RaiseCanExecuteChanged();
                 await _execute().ConfigureAwait(true);
             }
-            catch (Exception ex)
+            catch (Exception error)
             {
-                _lastException = ex;
-
-                var handler = ExecutionFailed;
-                if (handler is not null)
-                {
-                    handler.Invoke(this, ex);
-                }
-                else
-                {
-                    // No subscriber — emit a diagnostic trace so the exception is visible
-                    // in the Output window rather than silently disappearing.
-                    Debug.WriteLine(
-                        $"[AsyncRelayCommand] Unhandled exception (subscribe to ExecutionFailed to suppress this): {ex}");
-                }
+                ReportFailure(error);
             }
             finally
             {
-                Interlocked.Exchange(ref _isExecuting, 0);
-                RaiseCanExecuteChanged();
+                if (acquired)
+                {
+                    Interlocked.Exchange(ref _isExecuting, 0);
+                    RaiseCanExecuteChanged();
+                }
             }
         }
 
@@ -91,7 +80,33 @@ namespace Dreamine.MVVM.ViewModels
         /// </summary>
         public void RaiseCanExecuteChanged()
         {
-            CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+            var handlers = CanExecuteChanged;
+            if (handlers == null) return;
+            foreach (EventHandler observer in handlers.GetInvocationList())
+            {
+                try { observer(this, EventArgs.Empty); }
+                catch (Exception error) { ReportFailure(error); }
+            }
+        }
+
+        private void ReportFailure(Exception error)
+        {
+            _lastException = error;
+            var handlers = ExecutionFailed;
+            if (handlers == null)
+            {
+                Trace.TraceError("[AsyncRelayCommand] {0}", error);
+                return;
+            }
+
+            foreach (EventHandler<Exception> observer in handlers.GetInvocationList())
+            {
+                try { observer(this, error); }
+                catch (Exception callbackError)
+                {
+                    Trace.TraceError("[AsyncRelayCommand] Failure observer threw: {0}", callbackError);
+                }
+            }
         }
     }
 }
