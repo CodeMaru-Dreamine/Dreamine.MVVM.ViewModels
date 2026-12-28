@@ -82,9 +82,9 @@ namespace Dreamine.MVVM.ViewModels
         {
             var handlers = CanExecuteChanged;
             if (handlers == null) return;
-            foreach (EventHandler observer in handlers.GetInvocationList())
+            foreach (var observer in handlers.GetInvocationList())
             {
-                try { observer(this, EventArgs.Empty); }
+                try { ((EventHandler)observer)(this, EventArgs.Empty); }
                 catch (Exception error) { ReportFailure(error); }
             }
         }
@@ -99,9 +99,9 @@ namespace Dreamine.MVVM.ViewModels
                 return;
             }
 
-            foreach (EventHandler<Exception> observer in handlers.GetInvocationList())
+            foreach (var observer in handlers.GetInvocationList())
             {
-                try { observer(this, error); }
+                try { ((EventHandler<Exception>)observer)(this, error); }
                 catch (Exception callbackError)
                 {
                     Trace.TraceError("[AsyncRelayCommand] Failure observer threw: {0}", callbackError);

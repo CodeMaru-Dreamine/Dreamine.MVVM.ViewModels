@@ -1,4 +1,3 @@
-using System.Windows.Input;
 using Dreamine.MVVM.ViewModels;
 using Xunit;
 
@@ -42,7 +41,7 @@ public sealed class CommandFaultTests
     public void GenericWithoutPredicateDisablesIncompatibleArgumentsAndKeepsDirectCallDiagnostics()
     {
         int observed = -1;
-        ICommand command = new RelayCommand<int>(value => observed = value);
+        var command = new RelayCommand<int>(value => observed = value);
         Assert.False(command.CanExecute(null));
         Assert.False(command.CanExecute("7"));
         Assert.Equal("parameter", Assert.Throws<ArgumentException>(() => command.Execute("7")).ParamName);
@@ -64,7 +63,7 @@ public sealed class CommandFaultTests
         var command = new AsyncRelayCommand(() => calls++ == 0
             ? Task.FromCanceled(source.Token) : Task.CompletedTask);
         command.Execute(null);
-        var cancelled = Assert.IsAssignableFrom<OperationCanceledException>(command.LastException);
+        var cancelled = Assert.IsType<OperationCanceledException>(command.LastException, exactMatch: false);
         Assert.Equal(source.Token, cancelled.CancellationToken);
         Assert.True(command.CanExecute(null));
         command.Execute(null);
@@ -106,7 +105,7 @@ public sealed class CommandFaultTests
         public override void Post(SendOrPostCallback callback, object? state)
         {
             PostCount++;
-            if (Reject) throw new ObjectDisposedException(nameof(FaultContext));
+            ObjectDisposedException.ThrowIf(Reject, this);
         }
     }
 }
