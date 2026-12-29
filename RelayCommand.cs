@@ -1,4 +1,5 @@
-﻿using System.Windows.Input;
+﻿using System;
+using System.Windows.Input;
 
 namespace Dreamine.MVVM.ViewModels
 {
@@ -11,7 +12,7 @@ namespace Dreamine.MVVM.ViewModels
 		private readonly Action _execute;
 		private readonly Func<bool>? _canExecute;
 
-		private readonly SynchronizationContext? _syncContext;
+		private readonly CanExecuteNotifications _notifications = new CanExecuteNotifications();
 
 		/// <summary>
 		/// RelayCommand 생성자
@@ -23,9 +24,6 @@ namespace Dreamine.MVVM.ViewModels
 			// Argument 검증
 			_execute = execute ?? throw new ArgumentNullException(nameof(execute));
 			_canExecute = canExecute;
-
-			// 생성 시점의 SynchronizationContext를 캡처하여 UI 스레드 마샬링에 사용
-			_syncContext = SynchronizationContext.Current;
 		}
 
 		/// <summary>
@@ -52,35 +50,17 @@ namespace Dreamine.MVVM.ViewModels
 		/// <summary>
 		/// 명령의 실행 가능 상태가 변경될 때 발생하는 이벤트입니다.
 		/// </summary>
-		public event EventHandler? CanExecuteChanged;
+		public event EventHandler? CanExecuteChanged
+		{
+			add => _notifications.Add(value);
+			remove => _notifications.Remove(value);
+		}
 
 		/// <summary>
 		/// CanExecute 상태를 수동으로 갱신합니다.
 		/// UI 스레드가 아닌 스레드에서 호출되더라도 UI 스레드로 안전하게 마샬링합니다.
 		/// </summary>
-		public void RaiseCanExecuteChanged()
-		{
-			// 이벤트 핸들러가 없으면 빠른 종료
-			var handler = CanExecuteChanged;
-			if (handler is null)
-				return;
-
-			// 캡처한 컨텍스트가 있고 현재 컨텍스트가 다르면 Post로 UI 스레드 호출
-			if (_syncContext != null && !ReferenceEquals(SynchronizationContext.Current, _syncContext))
-			{
-				_syncContext.Post(static state =>
-				{
-					// state는 (RelayCommand, EventHandler) 튜플
-					var tuple = ((RelayCommand cmd, EventHandler evt))state!;
-					tuple.evt.Invoke(tuple.cmd, EventArgs.Empty);
-				}, (this, handler));
-
-				return;
-			}
-
-			// 동일 컨텍스트(보통 UI)에서 즉시 호출
-			handler.Invoke(this, EventArgs.Empty);
-		}
+		public void RaiseCanExecuteChanged() => _notifications.Raise(this);
 	}
 
 	/// <summary>
@@ -92,7 +72,7 @@ namespace Dreamine.MVVM.ViewModels
 		private readonly Action<T> _execute;
 		private readonly Func<T, bool>? _canExecute;
 
-		private readonly SynchronizationContext? _syncContext;
+		private readonly CanExecuteNotifications _notifications = new CanExecuteNotifications();
 
 		/// <summary>
 		/// RelayCommand 생성자
@@ -104,9 +84,6 @@ namespace Dreamine.MVVM.ViewModels
 			// Argument 검증
 			_execute = execute ?? throw new ArgumentNullException(nameof(execute));
 			_canExecute = canExecute;
-
-			// 생성 시점 SynchronizationContext 캡처
-			_syncContext = SynchronizationContext.Current;
 		}
 
 		/// <summary>
@@ -116,15 +93,7 @@ namespace Dreamine.MVVM.ViewModels
 		/// <returns>명령이 실행 가능하면 true, 그렇지 않으면 false</returns>
 		public bool CanExecute(object? parameter)
 		{
-			// canExecute 미지정 시 항상 실행 가능
-			if (_canExecute is null)
-				return true;
-
-			// 파라미터 변환 실패 시 실행 불가 처리(예외 대신 false)
-			if (!TryGetParameter(parameter, out var value))
-				return false;
-
-			return _canExecute.Invoke(value);
+			return TryGetParameter(parameter, out var value) && (_canExecute?.Invoke(value) ?? true);
 		}
 
 		/// <summary>
@@ -133,47 +102,34 @@ namespace Dreamine.MVVM.ViewModels
 		/// <param name="parameter">명령 실행에 전달된 파라미터. <typeparamref name="T"/>로 변환됩니다.</param>
 		public void Execute(object? parameter)
 		{
-			if (!CanExecute(parameter))
-				return;
-
 			if (!TryGetParameter(parameter, out var value))
-				throw new ArgumentException($"Command parameter is not assignable to {typeof(T).FullName}.", nameof(parameter));
+			{
+				// 기존 직접 호출의 형식 오류와 조건식 지정 시 무동작 계약을 보존합니다.
+				if (_canExecute != null)
+					return;
 
-			_execute(value);
+				throw new ArgumentException($"Command parameter is not assignable to {typeof(T).FullName}.", nameof(parameter));
+			}
+
+			if (_canExecute?.Invoke(value) != false)
+				_execute(value);
 		}
 
 		/// <summary>
 		/// 명령의 실행 가능 상태가 변경되었음을 알리는 이벤트입니다.
 		/// UI 바인딩 요소는 이 이벤트를 통해 CanExecute 상태를 다시 평가합니다.
 		/// </summary>
-		public event EventHandler? CanExecuteChanged;
+		public event EventHandler? CanExecuteChanged
+		{
+			add => _notifications.Add(value);
+			remove => _notifications.Remove(value);
+		}
 
 		/// <summary>
 		/// CanExecute 상태를 수동으로 갱신합니다.
 		/// UI 스레드가 아닌 스레드에서 호출되더라도 UI 스레드로 안전하게 마샬링합니다.
 		/// </summary>
-		public void RaiseCanExecuteChanged()
-		{
-			// 핸들러 스냅샷
-			var handler = CanExecuteChanged;
-			if (handler is null)
-				return;
-
-			// 다른 컨텍스트라면 Post로 이벤트 발생
-			if (_syncContext != null && !ReferenceEquals(SynchronizationContext.Current, _syncContext))
-			{
-				_syncContext.Post(static state =>
-				{
-					// state는 (RelayCommand<T>, EventHandler) 튜플
-					var tuple = ((RelayCommand<T> cmd, EventHandler evt))state!;
-					tuple.evt.Invoke(tuple.cmd, EventArgs.Empty);
-				}, (this, handler));
-
-				return;
-			}
-
-			handler.Invoke(this, EventArgs.Empty);
-		}
+		public void RaiseCanExecuteChanged() => _notifications.Raise(this);
 
 		/// <summary>
 		/// ICommand parameter를 <typeparamref name="T"/>로 안전하게 변환합니다.
